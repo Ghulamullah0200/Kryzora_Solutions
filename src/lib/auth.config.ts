@@ -13,6 +13,7 @@ export interface SessionUser {
 }
 
 export const authConfig: NextAuthConfig = {
+  trustHost: true,
   pages: {
     signIn: '/login',
   },

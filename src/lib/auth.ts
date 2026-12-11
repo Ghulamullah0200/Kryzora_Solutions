@@ -81,7 +81,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     async jwt(params) {
       const token = await authConfig.callbacks!.jwt!(params);
       // Sync live account status & businessId from Postgres on server requests
-      if (token.id && !params.user) {
+      if (token && token.id && !params.user) {
         try {
           const fresh = await prisma.user.findUnique({
             where: { id: String(token.id) },
