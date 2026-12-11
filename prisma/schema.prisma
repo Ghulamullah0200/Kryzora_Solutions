@@ -1,0 +1,847 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  BUSINESS_OWNER
+  FOCAL_PERSON
+  TEAM_MEMBER
+  ADMIN
+}
+
+enum AccountStatus {
+  ACTIVE
+  RESTRICTED
+  BLOCKED
+}
+
+enum Language {
+  EN
+  UR
+}
+
+enum BusinessCategory {
+  FASHION
+  FOOD
+  BEAUTY
+  HANDMADE
+  ELECTRONICS
+  SERVICES
+  OTHER
+}
+
+enum BusinessStage {
+  IDEA_ONLY
+  UNDER_6_MONTHS
+  SIX_TO_24_MONTHS
+  OVER_2_YEARS
+}
+
+enum ServiceRequestStage {
+  REQUESTED
+  QUOTED
+  APPROVED
+  IN_PROGRESS
+  IN_REVIEW
+  DELIVERED
+  CLOSED
+  CANCELLED
+}
+
+enum QuoteStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
+enum RoadmapPhase {
+  FOUNDATION
+  VISIBILITY
+  SALES
+  SCALE
+}
+
+enum MilestoneStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  DONE
+}
+
+enum TaskStatus {
+  TODO
+  DOING
+  REVIEW
+  DONE
+}
+
+enum TeamSpecialty {
+  DESIGNER
+  VIDEOGRAPHER
+  ADS_SPECIALIST
+  DEVELOPER
+  CONTENT_MANAGER
+  LOGISTICS
+}
+
+enum DeliverableType {
+  IMAGE
+  DOCUMENT
+  VIDEO_LINK
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  CHANGES_REQUESTED
+}
+
+enum ContentStatus {
+  IDEA
+  DRAFT
+  AWAITING_APPROVAL
+  SCHEDULED
+  PUBLISHED
+}
+
+enum CampaignStatus {
+  PLANNED
+  ACTIVE
+  PAUSED
+  COMPLETED
+}
+
+enum SupplierStatus {
+  ACTIVE
+  BACKUP
+  DROPPED
+  UNDER_NEGOTIATION
+}
+
+enum OrderStatus {
+  PLACED
+  PACKED
+  DISPATCHED
+  DELIVERED
+  RETURNED
+}
+
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PAID
+  OVERDUE
+}
+
+enum PaymentClaimStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+}
+
+enum CallbackStatus {
+  PENDING
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+}
+
+enum InboxStatus {
+  OPEN
+  RESOLVED
+}
+
+enum ContactSubject {
+  GENERAL
+  BECOME_CLIENT
+  PARTNERSHIP
+  SUPPORT
+}
+
+model User {
+  id                 String        @id @default(cuid())
+  name               String
+  email              String?       @unique
+  phone              String?       @unique
+  passwordHash       String
+  role               Role          @default(BUSINESS_OWNER)
+  status             AccountStatus @default(ACTIVE)
+  statusReason       String?
+  language           Language      @default(EN)
+  specialty          TeamSpecialty?
+  emailNotifications Boolean       @default(true)
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  businessProfile    BusinessProfile?
+  focalAssignments   FocalAssignment[]     @relation("FocalPersonAssignments")
+  serviceRequests    ServiceRequest[]
+  quotesCreated      Quote[]
+  tasksAssigned      Task[]                @relation("TaskAssignee")
+  tasksCreated       Task[]                @relation("TaskCreator")
+  taskComments       TaskComment[]
+  deliverables       Deliverable[]
+  approvalRounds     ApprovalRound[]
+  messages           Message[]
+  callbackRequests   CallbackRequest[]     @relation("CallbackRequester")
+  callbacksHandled   CallbackRequest[]     @relation("CallbackHandler")
+  notifications      Notification[]
+  weeklyUpdates      WeeklyUpdate[]
+  feedbacks          Feedback[]
+  passwordResets     PasswordResetToken[]
+  auditLogs          AuditLog[]
+
+  @@index([role])
+  @@index([status])
+  @@index([specialty])
+}
+
+model BusinessProfile {
+  id                   String           @id @default(cuid())
+  ownerId              String           @unique
+  businessName         String
+  category             BusinessCategory @default(OTHER)
+  city                 String           @default("")
+  stage                BusinessStage    @default(UNDER_6_MONTHS)
+  salesChannels        String[]         @default([])
+  instagramHandle      String?
+  whatsappInfo         String?
+  facebookHandle       String?
+  websiteUrl           String?
+  productsCount        Int?
+  monthlyOrders        Int?
+  adBudgetRange        String?
+  challenges           String[]         @default([])
+  goals                String[]         @default([])
+  interestedServices   String[]         @default([])
+  preferredContactTime String?
+  ownerGender          String?
+  onboardingStep       Int              @default(1)
+  onboardingCompleted  Boolean          @default(false)
+  packageId            String?
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+
+  owner                User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  package              Package?         @relation(fields: [packageId], references: [id], onDelete: SetNull)
+  focalAssignment      FocalAssignment?
+  serviceRequests      ServiceRequest[]
+  quotes               Quote[]
+  stageHistories       RequestStageHistory[]
+  milestones           RoadmapMilestone[]
+  tasks                Task[]
+  deliverables         Deliverable[]
+  contentPosts         ContentPost[]
+  adCampaigns          AdCampaign[]
+  products             Product[]
+  suppliers            Supplier[]
+  orders               OrderRecord[]
+  invoices             Invoice[]
+  messageThread        MessageThread?
+  callbackRequests     CallbackRequest[]
+  weeklyUpdates        WeeklyUpdate[]
+  feedbacks            Feedback[]
+
+  @@index([category])
+  @@index([stage])
+  @@index([createdAt])
+}
+
+model FocalAssignment {
+  id            String          @id @default(cuid())
+  businessId    String          @unique
+  focalPersonId String
+  assignedById  String?
+  assignedAt    DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  business      BusinessProfile @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  focalPerson   User            @relation("FocalPersonAssignments", fields: [focalPersonId], references: [id], onDelete: Restrict)
+
+  @@index([focalPersonId])
+}
+
+model Service {
+  id               String   @id @default(cuid())
+  slug             String   @unique
+  nameEn           String
+  nameUr           String
+  descriptionEn    String
+  descriptionUr    String
+  inclusionsEn     String[] @default([])
+  inclusionsUr     String[] @default([])
+  typicalTimeline  String
+  defaultPriceNote String
+  sortOrder        Int      @default(0)
+  active           Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  serviceRequests  ServiceRequest[]
+  milestones       RoadmapMilestone[]
+
+  @@index([active, sortOrder])
+}
+
+model Package {
+  id            String   @id @default(cuid())
+  slug          String   @unique
+  nameEn        String
+  nameUr        String
+  descriptionEn String
+  descriptionUr String
+  priceMonthly  Int
+  currency      String   @default("PKR")
+  featuresEn    String[] @default([])
+  featuresUr    String[] @default([])
+  highlighted   Boolean  @default(false)
+  sortOrder     Int      @default(0)
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  businesses    BusinessProfile[]
+
+  @@index([active, sortOrder])
+}
+
+model ServiceRequest {
+  id                 String              @id @default(cuid())
+  businessId         String
+  serviceId          String
+  requestedById      String
+  goal               String
+  notes              String?
+  referenceLinks     String[]            @default([])
+  preferredStartDate DateTime?
+  stage              ServiceRequestStage @default(REQUESTED)
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  business           BusinessProfile       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  service            Service               @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  requestedBy        User                  @relation(fields: [requestedById], references: [id], onDelete: Restrict)
+  quotes             Quote[]
+  stageHistory       RequestStageHistory[]
+  tasks              Task[]
+  deliverables       Deliverable[]
+
+  @@index([businessId])
+  @@index([serviceId])
+  @@index([stage])
+  @@index([createdAt])
+}
+
+model Quote {
+  id               String      @id @default(cuid())
+  businessId       String
+  serviceRequestId String
+  createdById      String
+  scope            String
+  priceAmount      Int
+  currency         String      @default("PKR")
+  timeline         String
+  status           QuoteStatus @default(PENDING)
+  ownerComment     String?
+  respondedAt      DateTime?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  business         BusinessProfile @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  serviceRequest   ServiceRequest  @relation(fields: [serviceRequestId], references: [id], onDelete: Cascade)
+  createdBy        User            @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([businessId])
+  @@index([serviceRequestId])
+  @@index([status])
+}
+
+model RequestStageHistory {
+  id               String               @id @default(cuid())
+  businessId       String
+  serviceRequestId String
+  fromStage        ServiceRequestStage?
+  toStage          ServiceRequestStage
+  changedById      String
+  note             String?
+  createdAt        DateTime             @default(now())
+
+  business         BusinessProfile @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  serviceRequest   ServiceRequest  @relation(fields: [serviceRequestId], references: [id], onDelete: Cascade)
+
+  @@index([businessId])
+  @@index([serviceRequestId])
+  @@index([createdAt])
+}
+
+model RoadmapMilestone {
+  id                     String          @id @default(cuid())
+  businessId             String
+  title                  String
+  description            String?
+  phase                  RoadmapPhase
+  targetDate             DateTime?
+  status                 MilestoneStatus @default(NOT_STARTED)
+  sortOrder              Int             @default(0)
+  recommendedServiceSlug String?
+  serviceId              String?
+  createdAt              DateTime        @default(now())
+  updatedAt              DateTime        @updatedAt
+
+  business               BusinessProfile @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  service                Service?        @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+
+  @@index([businessId])
+  @@index([status])
+  @@index([phase])
+}
+
+model Task {
+  id               String        @id @default(cuid())
+  businessId       String
+  serviceRequestId String?
+  assignedToId     String?
+  createdById      String
+  title            String
+  description      String?
+  specialty        TeamSpecialty
+  status           TaskStatus    @default(TODO)
+  dueDate          DateTime?
+  reminderSentAt   DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  business         BusinessProfile @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  serviceRequest   ServiceRequest? @relation(fields: [serviceRequestId], references: [id], onDelete: SetNull)
+  assignedTo       User?           @relation("TaskAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  createdBy        User            @relation("TaskCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  comments         TaskComment[]
+  deliverables     Deliverable[]
+
+  @@index([businessId])
+  @@index([assignedToId])
+  @@index([specialty])
+  @@index([status])
+  @@index([dueDate])
+}
+
+model TaskComment {
+  id         String   @id @default(cuid())
+  businessId String
+  taskId     String
+  authorId   String
+  body       String
+  createdAt  DateTime @default(now())
+
+  task       Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  author     User     @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([businessId])
+  @@index([taskId])
+}
+
+model Deliverable {
+  id                String          @id @default(cuid())
+  businessId        String
+  serviceRequestId  String?
+  taskId            String?
+  uploadedById      String
+  title             String
+  description       String?
+  type              DeliverableType
+  url               String
+  fileName          String?
+  fileSize          Int?
+  maxRevisionRounds Int             @default(3)
+  currentRound      Int             @default(1)
+  approvalStatus    ApprovalStatus  @default(PENDING)
+  reminderSentAt    DateTime?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  business          BusinessProfile @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  serviceRequest    ServiceRequest? @relation(fields: [serviceRequestId], references: [id], onDelete: SetNull)
+  task              Task?           @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  uploadedBy        User            @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+  approvalRounds    ApprovalRound[]
+
+  @@index([businessId])
+  @@index([serviceRequestId])
+  @@index([approvalStatus])
+  @@index([createdAt])
+}
+
+model ApprovalRound {
+  id            String         @id @default(cuid())
+  businessId    String
+  deliverableId String
+  roundNumber   Int
+  decision      ApprovalStatus
+  comment       String?
+  decidedById   String
+  createdAt     DateTime       @default(now())
+
+  deliverable   Deliverable    @relation(fields: [deliverableId], references: [id], onDelete: Cascade)
+  decidedBy     User           @relation(fields: [decidedById], references: [id], onDelete: Restrict)
+
+  @@index([businessId])
+  @@index([deliverableId])
+}
+
+model ContentPost {
+  id            String        @id @default(cuid())
+  businessId    String
+  scheduledDate DateTime
+  platform      String        @default("Instagram")
+  title         String
+  caption       String
+  mediaUrl      String?
+  status        ContentStatus @default(IDEA)
+  ownerApproved Boolean       @default(false)
+  ownerComment  String?
+  createdById   String
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  business      BusinessProfile @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId])
+  @@index([status])
+  @@index([scheduledDate])
+}
+
+model AdCampaign {
+  id          String         @id @default(cuid())
+  businessId  String
+  name        String
+  objective   String
+  budget      Int
+  currency    String         @default("PKR")
+  startDate   DateTime
+  endDate     DateTime?
+  status      CampaignStatus @default(PLANNED)
+  createdById String
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  business    BusinessProfile @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  metrics     AdMetricEntry[]
+
+  @@index([businessId])
+  @@index([status])
+  @@index([startDate])
+}
+
+model AdMetricEntry {
+  id           String     @id @default(cuid())
+  businessId   String
+  campaignId   String
+  entryDate    DateTime
+  spend        Int
+  reach        Int
+  clicks       Int
+  messages     Int
+  orders       Int
+  recordedById String
+  notes        String?
+  createdAt    DateTime   @default(now())
+
+  campaign     AdCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@index([businessId])
+  @@index([campaignId])
+  @@index([entryDate])
+}
+
+model Product {
+  id              String    @id @default(cuid())
+  businessId      String
+  name            String
+  sku             String?
+  price           Int
+  cost            Int
+  photoStatus     String    @default("NEEDS_PHOTO")
+  photoUrl        String?
+  evaluationNotes String?
+  evaluatedById   String?
+  evaluatedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  business        BusinessProfile @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId])
+}
+
+model Supplier {
+  id               String         @id @default(cuid())
+  businessId       String
+  name             String
+  item             String
+  price            Int
+  unit             String         @default("unit")
+  leadTime         String
+  reliabilityScore Int            @default(3)
+  status           SupplierStatus @default(ACTIVE)
+  notes            String?
+  lastUpdatedById  String?
+  lastUpdatedName  String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  business         BusinessProfile @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId])
+  @@index([status])
+}
+
+model OrderRecord {
+  id                String      @id @default(cuid())
+  businessId        String
+  orderRef          String
+  customerFirstName String
+  city              String
+  itemsSummary      String
+  amount            Int
+  isCod             Boolean     @default(true)
+  courier           String?
+  trackingNumber    String?
+  status            OrderStatus @default(PLACED)
+  orderDate         DateTime    @default(now())
+  createdById       String
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  business          BusinessProfile @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId])
+  @@index([status])
+  @@index([orderDate])
+}
+
+model Invoice {
+  id             String        @id @default(cuid())
+  businessId     String
+  invoiceNumber  String        @unique
+  title          String
+  amount         Int
+  currency       String        @default("PKR")
+  dueDate        DateTime
+  status         InvoiceStatus @default(DRAFT)
+  issuedAt       DateTime?
+  paidAt         DateTime?
+  reminderSentAt DateTime?
+  createdById    String
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  business       BusinessProfile @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  paymentClaims  PaymentClaim[]
+
+  @@index([businessId])
+  @@index([status])
+  @@index([dueDate])
+}
+
+model PaymentClaim {
+  id            String             @id @default(cuid())
+  businessId    String
+  invoiceId     String
+  submittedById String
+  amount        Int
+  referenceNote String?
+  proofUrl      String?
+  status        PaymentClaimStatus @default(PENDING)
+  reviewedById  String?
+  reviewedAt    DateTime?
+  reviewNote    String?
+  createdAt     DateTime           @default(now())
+
+  invoice       Invoice            @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([businessId])
+  @@index([invoiceId])
+  @@index([status])
+}
+
+model MessageThread {
+  id            String          @id @default(cuid())
+  businessId    String          @unique
+  lastMessageAt DateTime        @default(now())
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  business      BusinessProfile @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  messages      Message[]
+
+  @@index([lastMessageAt])
+}
+
+model Message {
+  id             String        @id @default(cuid())
+  businessId     String
+  threadId       String
+  senderId       String
+  body           String
+  attachmentUrl  String?
+  attachmentName String?
+  readByOwner    Boolean       @default(false)
+  readByStaff    Boolean       @default(false)
+  createdAt      DateTime      @default(now())
+
+  thread         MessageThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  sender         User          @relation(fields: [senderId], references: [id], onDelete: Restrict)
+
+  @@index([businessId])
+  @@index([threadId, createdAt])
+}
+
+model CallbackRequest {
+  id                String         @id @default(cuid())
+  businessId        String
+  requestedById     String
+  preferredDay      String
+  preferredTimeSlot String
+  topic             String
+  status            CallbackStatus @default(PENDING)
+  handledById       String?
+  staffNotes        String?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  business          BusinessProfile @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  requestedBy       User            @relation("CallbackRequester", fields: [requestedById], references: [id], onDelete: Restrict)
+  handledBy         User?           @relation("CallbackHandler", fields: [handledById], references: [id], onDelete: SetNull)
+
+  @@index([businessId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model Notification {
+  id         String   @id @default(cuid())
+  businessId String?
+  userId     String
+  title      String
+  body       String
+  link       String?
+  read       Boolean  @default(false)
+  emailSent  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read])
+  @@index([businessId])
+  @@index([createdAt])
+}
+
+model WeeklyUpdate {
+  id            String          @id @default(cuid())
+  businessId    String
+  authorId      String
+  summary       String
+  highlights    String[]        @default([])
+  nextWeekFocus String?
+  weekOf        DateTime
+  createdAt     DateTime        @default(now())
+
+  business      BusinessProfile @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  author        User            @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([businessId])
+  @@index([weekOf])
+}
+
+model Feedback {
+  id           String          @id @default(cuid())
+  businessId   String
+  userId       String
+  rating       Int
+  category     String
+  message      String
+  status       InboxStatus     @default(OPEN)
+  resolvedById String?
+  resolvedAt   DateTime?
+  createdAt    DateTime        @default(now())
+
+  business     BusinessProfile @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  user         User            @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([businessId])
+  @@index([status])
+}
+
+model ContactMessage {
+  id           String         @id @default(cuid())
+  name         String
+  contactInfo  String
+  subject      ContactSubject @default(GENERAL)
+  message      String
+  status       InboxStatus    @default(OPEN)
+  resolvedById String?
+  resolvedAt   DateTime?
+  createdAt    DateTime       @default(now())
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model SiteSetting {
+  id                    String   @id @default("default")
+  publicWhatsapp        String?
+  publicEmail           String?
+  showPublicContact     Boolean  @default(false)
+  paymentInstructions   String   @default("Please transfer to the designated Kryzora business bank account or mobile wallet provided by your Focal Person, then click 'I have paid' to submit your payment reference.")
+  defaultRevisionRounds Int      @default(3)
+  updatedById           String?
+  updatedAt             DateTime @updatedAt
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String
+  actorName  String
+  actorRole  Role
+  businessId String?
+  action     String
+  entityType String
+  entityId   String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  actor      User     @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([businessId])
+  @@index([actorId])
+  @@index([createdAt])
+}
+
+model RateLimitEntry {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  count     Int      @default(1)
+  resetAt   DateTime
+  updatedAt DateTime @updatedAt
+
+  @@index([resetAt])
+}
