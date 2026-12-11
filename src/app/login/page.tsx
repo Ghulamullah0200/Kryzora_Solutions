@@ -22,10 +22,15 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const blockedParam = searchParams.get('error') === 'blocked';
+  const genericAuthError = searchParams.get('error');
   const registeredParam = searchParams.get('registered') === '1';
 
   const [errorMsg, setErrorMsg] = useState<string | null>(
-    blockedParam ? t('accountBlocked') : null,
+    blockedParam
+      ? t('accountBlocked')
+      : genericAuthError && genericAuthError !== 'blocked'
+        ? t('invalidCredentials')
+        : null,
   );
 
   const {

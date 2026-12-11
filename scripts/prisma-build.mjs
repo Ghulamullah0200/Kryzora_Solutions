@@ -36,6 +36,10 @@ if (mode === 'generate') {
   if (hasRealDb) {
     console.log('[vercel-build] Database URL detected — running prisma migrate deploy...');
     run('npx prisma migrate deploy');
+    if (process.env.SEED_DEMO === 'true') {
+      console.log('[vercel-build] SEED_DEMO=true — running idempotent demo seed...');
+      run('npx tsx prisma/seed.ts');
+    }
   } else {
     console.warn(
       '[vercel-build] WARNING: DATABASE_URL / DIRECT_URL not set. Skipping prisma migrate deploy for this build.',
